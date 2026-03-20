@@ -1789,6 +1789,33 @@ impl<'a, 'll, 'tcx> Builder<'a, 'll, 'tcx> {
             self.call_intrinsic(intrinsic, &[self.val_ty(ptr)], &[self.cx.const_u64(size), ptr]);
         }
     }
+
+    pub(crate) fn call_intrinsic_with_deactivation_symbol(
+        &mut self,
+        base_name: impl Into<Cow<'static, str>>,
+        type_params: &[&'ll Type],
+        args: &[&'ll Value],
+        deactivation_symbol: &'ll Value,
+    ) -> &'ll Value {
+        let (ty, f) = self.cx.get_intrinsic(base_name.into(), type_params);
+
+        let args = self.check_call("call", ty, f, args);
+        let bundle = llvm::OperandBundleBox::new("deactivation-symbol", &[deactivation_symbol]);
+
+        let call = unsafe {
+            llvm::LLVMBuildCallWithOperandBundles(
+                self.llbuilder,
+                ty,
+                f,
+                args.as_ptr() as *const &llvm::Value,
+                args.len() as c_uint,
+                &bundle.as_ref(),
+                1,
+                c"".as_ptr(),
+            )
+        };
+        call
+    }
 }
 impl<'a, 'll, CX: Borrow<SCx<'ll>>> GenericBuilder<'a, 'll, CX> {
     pub(crate) fn phi(

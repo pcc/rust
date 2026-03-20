@@ -44,6 +44,7 @@ use crate::attributes::no_implicit_prelude::*;
 use crate::attributes::no_link::*;
 use crate::attributes::non_exhaustive::*;
 use crate::attributes::path::PathParser as PathAttributeParser;
+use crate::attributes::pfp_name::*;
 use crate::attributes::pin_v2::*;
 use crate::attributes::proc_macro_attrs::*;
 use crate::attributes::prototype::*;
@@ -197,6 +198,7 @@ attribute_parsers!(
         Single<MustNotSuspendParser>,
         Single<MustUseParser>,
         Single<OptimizeParser>,
+        Single<PFPNameParser>,
         Single<PatchableFunctionEntryParser>,
         Single<PathAttributeParser>,
         Single<PatternComplexityLimitParser>,

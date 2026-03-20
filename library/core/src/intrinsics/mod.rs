@@ -3533,6 +3533,16 @@ pub const fn offload<F, T: crate::marker::Tuple, R>(
     args: T,
 ) -> R;
 
+/// Encodes a pointer.
+#[rustc_nounwind]
+#[rustc_intrinsic]
+pub const fn encode_protected_field_ptr<T>(ptr: usize) -> usize;
+
+/// Decodes a pointer.
+#[rustc_nounwind]
+#[rustc_intrinsic]
+pub const fn decode_protected_field_ptr<T>(ptr: usize) -> usize;
+
 /// Inform Miri that a given pointer definitely has a certain alignment.
 #[cfg(miri)]
 #[rustc_allow_const_fn_unstable(const_eval_select)]

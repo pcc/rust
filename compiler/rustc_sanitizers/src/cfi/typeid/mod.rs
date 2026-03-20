@@ -53,3 +53,8 @@ pub fn typeid_for_instance<'tcx>(
 ) -> String {
     itanium_cxx_abi::typeid_for_instance(tcx, instance, options)
 }
+
+/// Returns a type metadata identifier for the specified Instance.
+pub fn typeid_for_ty<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>, options: TypeIdOptions) -> String {
+    itanium_cxx_abi::typeid_for_ty(tcx, ty, options)
+}

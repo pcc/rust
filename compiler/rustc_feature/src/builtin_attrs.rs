@@ -869,6 +869,10 @@ pub static BUILTIN_ATTRIBUTES: &[BuiltinAttribute] = &[
         cfi_encoding, Normal, template!(NameValueStr: "encoding"), ErrorPreceding,
         EncodeCrossCrate::Yes, experimental!(cfi_encoding)
     ),
+    gated!(
+        pfp_name, Normal, template!(NameValueStr: "name"), ErrorPreceding,
+        EncodeCrossCrate::Yes, experimental!(pfp_name)
+    ),
 
     // `#[coroutine]` attribute to be applied to closures to make them coroutines instead
     gated!(

@@ -55,6 +55,7 @@ pub(crate) mod no_implicit_prelude;
 pub(crate) mod no_link;
 pub(crate) mod non_exhaustive;
 pub(crate) mod path;
+pub(crate) mod pfp_name;
 pub(crate) mod pin_v2;
 pub(crate) mod proc_macro_attrs;
 pub(crate) mod prototype;

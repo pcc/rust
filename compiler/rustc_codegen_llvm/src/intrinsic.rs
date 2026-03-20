@@ -1,7 +1,9 @@
+use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::ffi::c_uint;
 use std::{assert_matches, ptr};
 
+use itertools::Itertools;
 use rustc_abi::{
     Align, BackendRepr, ExternAbi, Float, HasDataLayout, Primitive, Size, WrappingRange,
 };
@@ -19,11 +21,14 @@ use rustc_middle::ty::layout::{FnAbiOf, HasTyCtxt, HasTypingEnv, LayoutOf};
 use rustc_middle::ty::offload_meta::OffloadMetadata;
 use rustc_middle::ty::{self, GenericArgsRef, Instance, SimdAlign, Ty, TyCtxt, TypingEnv};
 use rustc_middle::{bug, span_bug};
+use rustc_sanitizers::cfi;
 use rustc_session::config::CrateType;
 use rustc_span::{Span, Symbol, sym};
 use rustc_symbol_mangling::{mangle_internal_symbol, symbol_name_for_instance_in_crate};
 use rustc_target::callconv::PassMode;
 use rustc_target::spec::Os;
+use siphasher::sip::SipHasher24;
+use std::hash::Hasher;
 use tracing::debug;
 
 use crate::abi::FnAbiLlvmExt;
@@ -167,6 +172,48 @@ fn call_simple_intrinsic<'ll, 'tcx>(
         type_params,
         &args.iter().map(|arg| arg.immediate()).collect::<Vec<_>>(),
     ))
+}
+
+fn encoded_field_name<'ll, 'tcx>(bx: &mut Builder<'_, 'll, 'tcx>, ty: Ty<'tcx>) -> String {
+    match ty.kind() {
+        ty::Adt(def, args) if def.is_phantom_data() => encoded_field_name(bx, args.type_at(0)),
+        ty::Tuple(args) => args.iter().map(|t| encoded_field_name(bx, t)).join("."),
+        ty::Foreign(id) if let Some(name) = find_attr!(bx.tcx(), *id, PFPName(name) => name) => {
+            String::from(name.as_str())
+        }
+        _ => cfi::typeid_for_ty(bx.tcx(), ty, cfi::TypeIdOptions::NORMALIZE_INTEGERS),
+    }
+}
+
+fn pointer_auth_stable_sip_hash(s: &str) -> u16 {
+    let mut hasher = SipHasher24::new_with_key(&[
+        0xb5, 0xd4, 0xc9, 0xeb, 0x79, 0x10, 0x4a, 0x79, 0x6f, 0xec, 0x8b, 0x1b, 0x42, 0x87, 0x81,
+        0xd4,
+    ]);
+    hasher.write(s.as_bytes());
+    ((hasher.finish() % 0xFFFF) + 1).try_into().unwrap()
+}
+
+fn codegen_pfp_intrinsic_call<'ll, 'tcx>(
+    bx: &mut Builder<'_, 'll, 'tcx>,
+    name: impl Into<Cow<'static, str>>,
+    ty: Ty<'tcx>,
+    arg: &'ll Value,
+) -> &'ll Value {
+    let field_name = encoded_field_name(bx, ty);
+    let ds = bx.cx.declare_global(&*("__pfp_ds_".to_owned() + &field_name), bx.cx.type_i8());
+    llvm::set_linkage(ds, llvm::Linkage::ExternalWeakLinkage);
+    llvm::set_visibility(ds, llvm::Visibility::Hidden);
+    bx.call_intrinsic_with_deactivation_symbol(
+        name,
+        &[],
+        &[
+            arg,
+            bx.cx.const_i32(2),
+            bx.cx.const_u64(pointer_auth_stable_sip_hash(&*field_name) as u64),
+        ],
+        ds,
+    )
 }
 
 impl<'ll, 'tcx> IntrinsicCallBuilderMethods<'tcx> for Builder<'_, 'll, 'tcx> {
@@ -656,6 +703,14 @@ impl<'ll, 'tcx> IntrinsicCallBuilderMethods<'tcx> for Builder<'_, 'll, 'tcx> {
                     // anyway, but we can keep codegen'ing to find more errors.
                     Err(()) => return Ok(()),
                 }
+            }
+
+            sym::encode_protected_field_ptr => {
+                codegen_pfp_intrinsic_call(self, "llvm.ptrauth.sign", fn_args.type_at(0), args[0].immediate())
+            }
+
+            sym::decode_protected_field_ptr => {
+                codegen_pfp_intrinsic_call(self, "llvm.ptrauth.auth", fn_args.type_at(0), args[0].immediate())
             }
 
             _ => {

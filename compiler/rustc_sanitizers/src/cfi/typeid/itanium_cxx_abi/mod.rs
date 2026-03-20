@@ -126,3 +126,17 @@ pub fn typeid_for_instance<'tcx>(
         });
     typeid_for_fnabi(tcx, fn_abi, options)
 }
+
+pub fn typeid_for_ty<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>, options: TypeIdOptions) -> String {
+    let transform_ty_options = TransformTyOptions::from_bits(options.bits())
+        .unwrap_or_else(|| bug!("typeid_for_ty: invalid option(s) `{:?}`", options.bits()));
+    let mut type_folder = TransformTy::new(tcx, transform_ty_options);
+    let ty = ty.fold_with(&mut type_folder);
+
+    let mut typeid = String::from("_ZTS");
+    let mut dict: FxHashMap<DictKey<'tcx>, usize> = FxHashMap::default();
+    let encode_ty_options = EncodeTyOptions::from_bits(options.bits())
+        .unwrap_or_else(|| bug!("typeid_for_ty: invalid option(s) `{:?}`", options.bits()));
+    typeid.push_str(&encode_ty(tcx, ty, &mut dict, encode_ty_options));
+    typeid
+}

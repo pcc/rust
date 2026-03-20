@@ -79,6 +79,7 @@ impl AttributeKind {
             OnConst { .. } => Yes,
             OnUnimplemented { .. } => Yes,
             Optimize(..) => No,
+            PFPName(..) => Yes,
             PanicRuntime => No,
             PatchableFunctionEntry { .. } => Yes,
             Path(..) => No,

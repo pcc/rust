@@ -1209,6 +1209,9 @@ pub enum AttributeKind {
         limit: Limit,
     },
 
+    /// Represents `#[pfp_name]`
+    PFPName(Symbol),
+
     /// Represents `#[pin_v2]`
     PinV2(Span),
 

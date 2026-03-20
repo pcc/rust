@@ -102,7 +102,9 @@ fn intrinsic_operation_unsafety(tcx: TyCtxt<'_>, intrinsic_id: LocalDefId) -> hi
         | sym::ctlz
         | sym::ctpop
         | sym::cttz
+        | sym::decode_protected_field_ptr
         | sym::discriminant_value
+        | sym::encode_protected_field_ptr
         | sym::exp2f16
         | sym::exp2f32
         | sym::exp2f64
@@ -810,6 +812,9 @@ pub(crate) fn check_intrinsic_type(
         | sym::atomic_or
         | sym::atomic_xor => (2, 1, vec![Ty::new_mut_ptr(tcx, param(0)), param(1)], param(0)),
         sym::atomic_fence | sym::atomic_singlethreadfence => (0, 1, Vec::new(), tcx.types.unit),
+
+        sym::encode_protected_field_ptr => (1, 0, vec![tcx.types.usize], tcx.types.usize),
+        sym::decode_protected_field_ptr => (1, 0, vec![tcx.types.usize], tcx.types.usize),
 
         other => {
             tcx.dcx().emit_err(UnrecognizedIntrinsicFunction { span, name: other });
